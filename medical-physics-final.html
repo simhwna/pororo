@@ -55,7 +55,8 @@ button, summary, input { touch-action: manipulation; }
 main { max-width: 1120px; margin: 0 auto; padding: var(--gutter) var(--gutter) 8px; }
 .top { margin-bottom: 4px; }
 h1 { margin: 0; padding: 3px 6px; border-radius: var(--radius); background: var(--pale); font-size: var(--title-size); font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
-.toolbar { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); padding: 2px 0 5px; }
+.quiz-header { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.toolbar { border-bottom: 1px solid var(--line); padding: 2px 0 5px; }
 .chapter-line, .controls { display: flex; gap: 0 8px; align-items: center; flex-wrap: wrap; }
 .chapter-line { margin-bottom: 2px; }
 .progress { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; min-width: 0; }
@@ -129,9 +130,9 @@ fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
 .source-image.inline-asset { display: inline-block; vertical-align: middle; max-height: 2.5em; width: auto; margin: 0 .1em; }
 </style></head><body>
 <svg class="filter-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><filter id="quiz-black-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="discrete" tableValues="0 0 0 0 0 0 0 1"/><feFuncG type="discrete" tableValues="0 0 0 0 0 0 0 1"/><feFuncB type="discrete" tableValues="0 0 0 0 0 0 0 1"/></feComponentTransfer></filter></svg>
-<main><div class="top"><h1 id="quizTitle"></h1></div>
-<header class="toolbar" id="toolbar" hidden><div class="chapter-line"><details id="chapterPicker" class="chapter-picker"><summary class="action chapter-toggle"><span id="currentChapter"></span></summary><div id="chapterChoices" class="chapter-menu" role="group" aria-label="챕터 선택"></div></details><div class="progress"><span class="status" id="status"></span><output class="score" id="score" aria-live="polite" hidden></output></div></div>
-<div class="controls"><button type="button" class="action" id="shuffleOptions">선지 섞기</button><button type="button" class="action" id="shuffleQuestions">문제 순서 섞기</button><button type="button" class="action" id="grade">채점</button><button type="button" class="action" id="reset">초기화</button></div></header>
+<main><header class="quiz-header"><div class="top"><h1 id="quizTitle"></h1></div>
+<div class="toolbar" id="toolbar" hidden><div class="chapter-line"><details id="chapterPicker" class="chapter-picker"><summary class="action chapter-toggle"><span id="currentChapter"></span></summary><div id="chapterChoices" class="chapter-menu" role="group" aria-label="챕터 선택"></div></details><div class="progress"><span class="status" id="status"></span><output class="score" id="score" aria-live="polite" hidden></output></div></div>
+<div class="controls"><button type="button" class="action" id="shuffleOptions">선지 섞기</button><button type="button" class="action" id="shuffleQuestions">문제 순서 섞기</button><button type="button" class="action" id="grade">채점</button><button type="button" class="action" id="reset">초기화</button></div></div></header>
 <p class="quiz-notice" id="quizNotice" role="status" hidden></p>
 <noscript><p class="quiz-notice">퀴즈를 열려면 자바스크립트를 켜 주세요.</p></noscript>
 <section class="cards" id="cards" aria-label="문제"></section></main>
