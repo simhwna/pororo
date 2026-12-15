@@ -12,7 +12,7 @@
   assets-data: {"id":{"src":"data:image/png;base64,...","alt":"Diagram description"}}
   Accepts embedded PNG, JPEG, GIF, WebP, or SVG in base64. Use plain text; no HTML in question data.
   For positional options, use {"id":"o3","ref":["o1","o2"],"refText":"{1}와 {2}","tail":true}.
-  Replace each {n} with the current visible letter; tail keeps reference options at the end.
+  Replace each {n} with the referenced option content; tail keeps combination choices at the end.
   Use text for words, pre-render formula SVG with glyph outlines for complex formulas, and set alt.
   Only publish after checking all questions, figures and answers may be publicly shared.
   Blank or invalid data shows a notice instead of opening an incomplete quiz.
@@ -92,13 +92,12 @@ fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
 .question { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 0; margin: 0 0 4px; font-size: var(--body-size); font-weight: 600; }
 .number { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .stem, .option-text { min-width: 0; overflow-wrap: anywhere; }
-.option { display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) auto; align-items: center; column-gap: 8px; min-height: var(--row); border: 1px solid transparent; border-radius: var(--radius); padding: 4px 6px; cursor: pointer; }
+.option { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; column-gap: 8px; min-height: var(--row); border: 1px solid transparent; border-radius: var(--radius); padding: 4px 6px; cursor: pointer; }
 .option:hover { background: var(--hover); }
 .option.chosen { background: var(--pale); border-color: var(--accent); }
 .option.correct { background: var(--correct-bg); border-color: var(--correct-line); color: var(--correct); }
 .option.wrong { background: var(--incorrect-bg); border-color: var(--incorrect-line); color: var(--incorrect); }
 .option.locked { cursor: default; }
-.letter { color: var(--muted); font-size: var(--caption-size); font-variant-numeric: tabular-nums; }
 .mark { font-size: var(--caption-size); font-weight: 650; white-space: nowrap; }
 .mark:empty { display: none; }
 .option input { appearance: none; display: grid; place-items: center; margin: 0; width: 15px; height: 15px; border: 1.5px solid var(--muted); border-radius: 50%; background: var(--bg); color: var(--ink); }
@@ -112,7 +111,7 @@ fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
 .filter-defs { position: absolute; pointer-events: none; width: 0; height: 0; }
 @media (max-width: 560px) {
   .option { column-gap: 6px; }
-  .option .mark { grid-column: 3 / -1; justify-self: start; }
+  .option .mark { grid-column: 2 / -1; justify-self: start; }
 }
 @media (max-width: 475px) {
   .controls { display: grid; grid-template-columns: repeat(2, var(--button-width)); }
@@ -188,14 +187,30 @@ function start(){
 const grouped=Object.fromEntries(catalog.map(g=>[g.id,items.filter(q=>q.group===g.id)]));
 const lookup=new Map(items.map(q=>[q.id,q]));
 let active=catalog[0].id;
-const states=new Map(), picker=byId('chapterPicker'), choices=byId('chapterChoices'), summary=picker.querySelector('summary'), cards=byId('cards'), letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const states=new Map(), picker=byId('chapterPicker'), choices=byId('chapterChoices'), summary=picker.querySelector('summary'), cards=byId('cards');
 function create(tag,cls,text){const x=document.createElement(tag);if(cls)x.className=cls;if(text!=null)x.textContent=text;return x}
 function getState(id=active){if(!states.has(id))states.set(id,{ids:grouped[id].map(q=>q.id),orders:new Map(),answers:new Map(),gradedItems:new Set(),graded:false});return states.get(id)}
 function mixed(xs){const r=[...xs];for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r}
 function shuffled(xs){if(xs.length<2)return [...xs];const r=mixed(xs);if(r.every((v,i)=>v===xs[i]))r.push(r.shift());return r}
 function orderOf(q,state){return state.orders.get(q.id)||q.options.map(o=>o.id)}
 function same(a,b){return a.length===b.length&&a.every(v=>b.includes(v))}
-function label(o,order){if(!o.ref)return o.text||'';const phrase=o.refText??('Both {1} and {2}'+(o.period?'.':''));return phrase.replace(/\{(\d+)\}/g,(_,n)=>letters[order.indexOf(o.ref[Number(n)-1])])}
+function appendOptionContent(container,o,asReference=false){
+ const text=o.text||'';
+ appendText(container,asReference?text.trim().replace(/\.$/,''):text);
+ appendAssets(container,o);
+}
+function appendOption(container,o,options){
+ if(!o.ref){appendOptionContent(container,o);return}
+ // Expand combination choices by stable option ID instead of displaying positional letters.
+ const phrase=o.refText??('Both {1} and {2}'+(o.period?'.':''));
+ const parts=phrase.split(/\{(\d+)\}/);
+ for(let i=0;i<parts.length;i++){
+  if(i%2===0){appendText(container,parts[i]);continue}
+  const ref=options.find(candidate=>candidate.id===o.ref[Number(parts[i])-1]);
+  appendOptionContent(container,ref,true);
+ }
+ appendAssets(container,o);
+}
 function sourceImage(key,inline=false){const a=assets[key];if(!a)return null;const x=create('img',inline?'source-image inline-asset':'source-image');x.src=a.src;x.alt=a.alt;return x}
 function appendText(container,text){let offset=0;for(const m of text.matchAll(imageTokens)){container.append(text.slice(offset,m.index),sourceImage(m[1],true));offset=m.index+m[0].length}container.append(text.slice(offset))}
 function appendAssets(container,x){for(const id of blockAssets(x))container.append(sourceImage(id))}
@@ -225,11 +240,11 @@ function render(){const state=getState();byId('currentChapter').textContent=cata
   const block=create('article','card');block.dataset.qid=id;
   const fs=create('fieldset');const legend=create('legend','question');const stem=create('span','stem');appendText(stem,q.prompt);legend.append(create('span','number',`${i+1}.`),stem);fs.append(legend);
   appendAssets(fs,q);
-  for(const [oi,oid] of sequence.entries()){
+  for(const oid of sequence){
    const o=q.options.find(x=>x.id===oid), row=create('label','option');row.dataset.oid=oid;
    const input=create('input');input.type=q.correct.length>1?'checkbox':'radio';input.name=q.id;input.value=oid;input.checked=selected.includes(oid);
-   const value=create('span','option-text');appendText(value,label(o,sequence));appendAssets(value,o);
-   row.append(input,create('span','letter',letters[oi]+'.'),value,create('span','mark'));fs.append(row);
+   const value=create('span','option-text');appendOption(value,o,q.options);
+   row.append(input,value,create('span','mark'));fs.append(row);
    input.addEventListener('change',()=>{const arr=Array.from(fs.querySelectorAll('input:checked'),x=>x.value);if(arr.length)state.answers.set(id,arr);else state.answers.delete(id);updateCard(block,q,state);status()});
   }
   const footer=create('div','question-footer'), button=create('button','action grade-one','이 문제 채점'), result=create('span','question-result');
