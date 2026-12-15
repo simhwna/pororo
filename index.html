@@ -74,13 +74,12 @@ fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
 .question { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 0; margin: 0 0 4px; font-size: var(--body-size); font-weight: 600; }
 .number { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .stem, .option-text { min-width: 0; overflow-wrap: anywhere; }
-.option { display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) auto; align-items: center; column-gap: 8px; min-height: var(--row); border: 1px solid transparent; border-radius: var(--radius); padding: 4px 6px; cursor: pointer; }
+.option { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; column-gap: 8px; min-height: var(--row); border: 1px solid transparent; border-radius: var(--radius); padding: 4px 6px; cursor: pointer; }
 .option:hover { background: var(--hover); }
 .option.chosen { background: var(--pale); border-color: var(--accent); }
 .option.correct { background: var(--correct-bg); border-color: var(--correct-line); color: var(--correct); }
 .option.wrong { background: var(--incorrect-bg); border-color: var(--incorrect-line); color: var(--incorrect); }
 .option.locked { cursor: default; }
-.letter { color: var(--muted); font-size: var(--caption-size); font-variant-numeric: tabular-nums; }
 .mark { font-size: var(--caption-size); font-weight: 650; white-space: nowrap; }
 .mark:empty { display: none; }
 .option input { appearance: none; display: grid; place-items: center; margin: 0; width: 15px; height: 15px; border: 1.5px solid var(--muted); border-radius: 50%; background: var(--bg); color: var(--ink); }
@@ -94,7 +93,7 @@ fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
 .filter-defs { position: absolute; pointer-events: none; width: 0; height: 0; }
 @media (max-width: 560px) {
   .option { column-gap: 6px; }
-  .option .mark { grid-column: 3 / -1; justify-self: start; }
+  .option .mark { grid-column: 2 / -1; justify-self: start; }
 }
 @media (max-width: 475px) {
   .controls { display: grid; grid-template-columns: repeat(2, var(--button-width)); }
@@ -123,15 +122,33 @@ const catalog=data('catalog-data'), items=data('questions-data'), assets=data('a
 const grouped=Object.fromEntries(catalog.map(g=>[g.id,items.filter(q=>q.group===g.id)]));
 const lookup=new Map(items.map(q=>[q.id,q]));
 let active=catalog[0].id;
-const states=new Map(), picker=byId('chapterPicker'), choices=byId('chapterChoices'), summary=picker.querySelector('summary'), cards=byId('cards'), letters='ABCDE';
+const states=new Map(), picker=byId('chapterPicker'), choices=byId('chapterChoices'), summary=picker.querySelector('summary'), cards=byId('cards');
 function create(tag,cls,text){const x=document.createElement(tag);if(cls)x.className=cls;if(text!=null)x.textContent=text;return x}
 function getState(id=active){if(!states.has(id))states.set(id,{ids:grouped[id].map(q=>q.id),orders:new Map(),answers:new Map(),gradedItems:new Set(),graded:false});return states.get(id)}
 function mixed(xs){const r=[...xs];for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r}
 function shuffled(xs){if(xs.length<2)return [...xs];const r=mixed(xs);if(r.every((v,i)=>v===xs[i]))r.push(r.shift());return r}
 function orderOf(q,state){return state.orders.get(q.id)||q.options.map(o=>o.id)}
 function same(a,b){return a.length===b.length&&a.every(v=>b.includes(v))}
-function label(o,order){if(o.ref){const [a,b]=o.ref;return 'Both '+letters[order.indexOf(a)]+' and '+letters[order.indexOf(b)]+(o.period?'.':'')}return o.text}
+function appendOptionContent(container,o,asReference=false){
+ const text=o.text||'';
+ appendText(container,asReference?text.trim().replace(/\.$/,''):text);
+ appendAssets(container,o);
+}
+function appendOption(container,o,options){
+ if(!o.ref){appendOptionContent(container,o);return}
+ // Expand combination choices by stable option ID instead of displaying positional letters.
+ const phrase=o.refText??('Both {1} and {2}'+(o.period?'.':''));
+ const parts=phrase.split(/\{(\d+)\}/);
+ for(let i=0;i<parts.length;i++){
+  if(i%2===0){appendText(container,parts[i]);continue}
+  const ref=options.find(candidate=>candidate.id===o.ref[Number(parts[i])-1]);
+  appendOptionContent(container,ref,true);
+ }
+ appendAssets(container,o);
+}
 function sourceImage(key){const a=assets[key];if(!a)return null;const x=create('img','source-image');x.src=a.src;x.alt=a.alt||'문제 도판';return x}
+function appendText(container,text){container.append(text)}
+function appendAssets(container,o){if(o.asset){const img=sourceImage(o.asset);if(img)container.append(img)}}
 function status(){const s=getState(), n=s.ids.length, a=s.answers;
  byId('status').textContent=`${a.size} / ${n} 선택`;
  for(const id of ['shuffleOptions','shuffleQuestions','grade'])byId(id).disabled=s.graded;
@@ -158,11 +175,11 @@ function render(){const state=getState();byId('currentChapter').textContent=cata
   const block=create('article','card');block.dataset.qid=id;
   const fs=create('fieldset');const legend=create('legend','question');legend.append(create('span','number',`${i+1}.`),create('span','stem',q.prompt));fs.append(legend);
   if(q.asset){const img=sourceImage(q.asset);if(img)fs.append(img)}
-  for(const [oi,oid] of sequence.entries()){
+  for(const oid of sequence){
    const o=q.options.find(x=>x.id===oid), row=create('label','option');row.dataset.oid=oid;
    const input=create('input');input.type=q.correct.length>1?'checkbox':'radio';input.name=q.id;input.value=oid;input.checked=selected.includes(oid);
-   const value=create('span','option-text',label(o,sequence));if(o.asset){const img=sourceImage(o.asset);if(img)value.append(img)}
-   row.append(input,create('span','letter',letters[oi]+'.'),value,create('span','mark'));fs.append(row);
+   const value=create('span','option-text');appendOption(value,o,q.options);
+   row.append(input,value,create('span','mark'));fs.append(row);
    input.addEventListener('change',()=>{const arr=Array.from(fs.querySelectorAll('input:checked'),x=>x.value);if(arr.length)state.answers.set(id,arr);else state.answers.delete(id);updateCard(block,q,state);status()});
   }
   const footer=create('div','question-footer'), button=create('button','action grade-one','이 문제 채점'), result=create('span','question-result');
